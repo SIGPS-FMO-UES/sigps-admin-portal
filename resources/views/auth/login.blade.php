@@ -190,83 +190,6 @@
                             </a>
                         </p>
                     </form>
-
-                    <!-- ACCESO RÁPIDO PARA TESTING (DESPLEGABLE AL PRESIONAR LA BARRA DIVISORIA) -->
-                    <div class="mt-8">
-                        <!-- Barra divisoria interactiva para testing -->
-                        <button
-                            type="button"
-                            id="toggleTestRolesBtn"
-                            onclick="toggleTestRoles()"
-                            class="w-full flex items-center justify-center py-2 group cursor-pointer border-none bg-transparent focus:outline-none"
-                            title="Opciones de testing"
-                            aria-expanded="false"
-                            aria-controls="testRolesContainer"
-                        >
-                            <div class="h-px bg-gray-200 group-hover:bg-gray-400 flex-1 transition-colors"></div>
-                            <span class="mx-3 w-8 h-1 bg-gray-200 group-hover:bg-gray-400 rounded-full transition-colors"></span>
-                            <div class="h-px bg-gray-200 group-hover:bg-gray-400 flex-1 transition-colors"></div>
-                        </button>
-
-                        <!-- Contenedor desplegable (oculto por defecto para pruebas) -->
-                        <div id="testRolesContainer" class="hidden pt-3 transition-all duration-200">
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                                <!-- 1. Estudiante -->
-                                <button
-                                    type="button"
-                                    onclick="setCredentials('2024-0185', 'password123')"
-                                    class="py-2.5 px-3 bg-emerald-50/70 hover:bg-emerald-100/90 border border-emerald-200/80 hover:border-emerald-300 rounded-xl text-center text-xs font-medium text-emerald-800 transition-all duration-150 cursor-pointer shadow-2xs hover:shadow-xs"
-                                >
-                                    Estudiante
-                                </button>
-
-                                <!-- 2. Docente Tutor -->
-                                <button
-                                    type="button"
-                                    onclick="setCredentials('tutor_lopez', 'password123')"
-                                    class="py-2.5 px-3 bg-blue-50/70 hover:bg-blue-100/90 border border-blue-200/80 hover:border-blue-300 rounded-xl text-center text-xs font-medium text-blue-800 transition-all duration-150 cursor-pointer shadow-2xs hover:shadow-xs"
-                                >
-                                    Docente Tutor
-                                </button>
-
-                                <!-- 3. Coordinador de Carrera -->
-                                <button
-                                    type="button"
-                                    onclick="setCredentials('coord_ing', 'password123')"
-                                    class="py-2.5 px-3 bg-indigo-50/70 hover:bg-indigo-100/90 border border-indigo-200/80 hover:border-indigo-300 rounded-xl text-center text-xs font-medium text-indigo-800 transition-all duration-150 cursor-pointer shadow-2xs hover:shadow-xs"
-                                >
-                                    Coord. Carrera
-                                </button>
-
-                                <!-- 4. Coordinador UPS -->
-                                <button
-                                    type="button"
-                                    onclick="setCredentials('coord_ups', 'password123')"
-                                    class="py-2.5 px-3 bg-rose-50/70 hover:bg-rose-100/90 border border-rose-200/80 hover:border-rose-300 rounded-xl text-center text-xs font-medium text-[#8B1D2D] transition-all duration-150 cursor-pointer shadow-2xs hover:shadow-xs"
-                                >
-                                    Coord. UPS
-                                </button>
-
-                                <!-- 5. Auxiliar UPS -->
-                                <button
-                                    type="button"
-                                    onclick="setCredentials('aux_ups', 'password123')"
-                                    class="py-2.5 px-3 bg-amber-50/70 hover:bg-amber-100/90 border border-amber-200/80 hover:border-amber-300 rounded-xl text-center text-xs font-medium text-amber-900 transition-all duration-150 cursor-pointer shadow-2xs hover:shadow-xs"
-                                >
-                                    Auxiliar UPS
-                                </button>
-
-                                <!-- 6. Administrador -->
-                                <button
-                                    type="button"
-                                    onclick="setCredentials('admin', 'password123')"
-                                    class="py-2.5 px-3 bg-gray-50 hover:bg-gray-100 border border-gray-200 hover:border-gray-300 rounded-xl text-center text-xs font-medium text-gray-800 transition-all duration-150 cursor-pointer shadow-2xs hover:shadow-xs"
-                                >
-                                    Administrador
-                                </button>
-                            </div>
-                        </div>
-                    </div>
             </div><!-- /#loginSection -->
 
             <!-- ================= VISTA DE REGISTRO ================= -->
@@ -425,32 +348,6 @@
                 showRegisterForm();
             }
         });
-
-        function toggleTestRoles() {
-            const container = document.getElementById('testRolesContainer');
-            const btn = document.getElementById('toggleTestRolesBtn');
-            if (container) {
-                const isHidden = container.classList.toggle('hidden');
-                if (btn) {
-                    btn.setAttribute('aria-expanded', !isHidden);
-                }
-            }
-        }
-
-        function setCredentials(username, pass, autoSubmit = true) {
-            const loginInput = document.getElementById('login');
-            const passInput = document.getElementById('password');
-            const form = document.getElementById('loginForm');
-            if (loginInput && passInput) {
-                loginInput.value = username;
-                passInput.value = pass;
-                if (autoSubmit && form) {
-                    form.submit();
-                } else {
-                    loginInput.focus();
-                }
-            }
-        }
 
         // Alternar visibilidad de contraseña en login
         const toggleBtn = document.getElementById('togglePasswordBtn');
