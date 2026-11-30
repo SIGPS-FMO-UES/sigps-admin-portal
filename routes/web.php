@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CertificadoController;
+use App\Http\Controllers\ConfiguracionCorreoController;
 use App\Http\Controllers\EstudianteController;
 use App\Http\Controllers\EstudiantePortalController;
 use App\Http\Controllers\ProyectoController;
@@ -43,6 +44,11 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/certificados/{certificado}/edit', [CertificadoController::class, 'edit'])->name('certificados.edit');
         Route::put('/certificados/{certificado}', [CertificadoController::class, 'update'])->name('certificados.update');
         Route::delete('/certificados/{certificado}', [CertificadoController::class, 'destroy'])->name('certificados.destroy');
+        Route::post('/certificados/{certificado}/enviar-correo', [CertificadoController::class, 'enviarCorreo'])->name('certificados.enviar-correo');
+
+        // Configuración de Correo Gmail (Almacenamiento encriptado AES-256)
+        Route::post('/configuracion/correo', [ConfiguracionCorreoController::class, 'store'])->name('configuracion.correo.store');
+        Route::post('/configuracion/correo/test', [ConfiguracionCorreoController::class, 'test'])->name('configuracion.correo.test');
 
         // Acciones específicas de flujo de revisión por roles
         Route::post('/tutor/documentos/{documento}/dictamen', [\App\Http\Controllers\TutorPortalController::class, 'dictamen'])->name('tutor.dictamen');

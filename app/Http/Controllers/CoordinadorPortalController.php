@@ -37,28 +37,43 @@ class CoordinadorPortalController extends Controller
             ->orderBy('nombre_completo', 'asc')
             ->get();
 
-        // Expedientes listos para revisión académica de segundo nivel (aprobados por tutor o en revisión)
-        $documentosSegundoNivel = Documento::query()
-            ->with('proyectos.tutor')
-            ->whereIn('estado_revision', ['aprobado_tutor', 'aval_carrera', 'observado_carrera'])
-            ->orWhere(function ($q): void {
-                $q->whereIn('tipo', ['anteproyecto', 'mitad_proyecto', 'memoria'])
-                    ->whereIn('estado_revision', ['aprobado_tutor', 'pendiente_tutor']);
-            })
+        // Todos los documentos registrados para supervisión académica y aval
+        $todosDocumentos = Documento::query()
+            ->with(['proyectos.tutor', 'proyectos.alumnos'])
             ->orderBy('id_documento', 'desc')
             ->get();
+
+        // 1. Prioridad Alta: Aprobados por tutor (listos para emitir aval y enviar a UPS)
+        $documentosListosParaAval = $todosDocumentos->filter(fn ($d) => $d->estado_revision === 'aprobado_tutor');
+
+        // 2. Prioridad Seguimiento: Pendientes de revisión del tutor u observados (ordenados por prioridad)
+        $documentosEnSeguimiento = $todosDocumentos->filter(fn ($d) => in_array($d->estado_revision, ['pendiente_tutor', 'pendiente', 'observado_tutor', 'observado_carrera'], true))
+            ->sortBy(function ($d) {
+                return match ($d->estado_revision) {
+                    'pendiente_tutor', 'pendiente' => 1,
+                    'observado_tutor' => 2,
+                    'observado_carrera' => 3,
+                    default => 4,
+                };
+            });
+
+        // 3. Ocultos en 'Ver más': Ya avalados y remitidos a UPS o certificados
+        $documentosAvaladosEnUPS = $todosDocumentos->filter(fn ($d) => in_array($d->estado_revision, ['aval_carrera', 'auditado_ups', 'certificado_emitido'], true));
 
         // Estadísticas KPI de la Coordinación de Carrera
         $totalProyectos = $proyectos->count();
         $totalTutores = $tutores->count();
-        $pendientesAval = $documentosSegundoNivel->where('estado_revision', 'aprobado_tutor')->count();
+        $pendientesAval = $documentosListosParaAval->count();
         $proyectosSinTutor = $proyectos->whereNull('tutor_id')->count();
 
         return view('coordinador.dashboard', [
             'usuario' => $usuario,
             'proyectos' => $proyectos,
             'tutores' => $tutores,
-            'documentosSegundoNivel' => $documentosSegundoNivel,
+            'documentosSegundoNivel' => $todosDocumentos,
+            'documentosListosParaAval' => $documentosListosParaAval,
+            'documentosEnSeguimiento' => $documentosEnSeguimiento,
+            'documentosAvaladosEnUPS' => $documentosAvaladosEnUPS,
             'totalProyectos' => $totalProyectos,
             'totalTutores' => $totalTutores,
             'pendientesAval' => $pendientesAval,
@@ -121,7 +136,7 @@ class CoordinadorPortalController extends Controller
     public function emitirAval(Request $request, Documento $documento): RedirectResponse
     {
         $validated = $request->validate([
-            'accion' => ['required', 'string', 'in:aval,observar'],
+            'accion' => ['required', 'string', 'in:aval,observar,retractar'],
             'observaciones' => ['nullable', 'string', 'max:1000'],
         ], [
             'accion.required' => 'Debe indicar una acción de revisión.',
@@ -129,6 +144,42 @@ class CoordinadorPortalController extends Controller
         ]);
 
         $estadoAnterior = $documento->estado_revision;
+
+        if ($validated['accion'] === 'retractar') {
+            $obs = $validated['observaciones'] ?? 'Aval Académico retirado por la Coordinación de Carrera. Expediente devuelto a aprobación de tutor.';
+
+            $documento->update([
+                'estado_revision' => 'aprobado_tutor',
+                'observaciones' => $obs,
+                'fecha_dictamen' => now(),
+            ]);
+
+            $documento->load('proyectos');
+
+            \App\Models\Auditoria::registrar([
+                'modulo' => 'documentos',
+                'id_entidad' => $documento->id_documento,
+                'tipo_entidad' => 'Documento',
+                'accion' => 'retractar_aval_coordinador',
+                'titulo' => "Aval Académico Retractado: '{$documento->nombre_documento}'",
+                'detalles' => $obs,
+                'estado_anterior' => $estadoAnterior,
+                'estado_nuevo' => 'aprobado_tutor',
+                'metadatos' => [
+                    'version' => $documento->version,
+                    'tipo' => $documento->tipo,
+                ],
+            ]);
+
+            foreach ($documento->proyectos as $proy) {
+                $proy->actualizarEstadoAutomatico();
+            }
+
+            return back()->with(
+                'success',
+                "Se ha retirado el aval académico para '{$documento->nombre_documento}'. El expediente regresa al estado Aprobado por Tutor."
+            );
+        }
 
         if ($validated['accion'] === 'aval') {
             // Validación rígida: requiere dictamen favorable previo del tutor (COO-HU-10)
@@ -171,10 +222,10 @@ class CoordinadorPortalController extends Controller
 
         // Devolver con observaciones
         $request->validate([
-            'observaciones' => ['required', 'string', 'min:10', 'max:1000'],
+            'observaciones' => ['required', 'string', 'min:5', 'max:1000'],
         ], [
             'observaciones.required' => 'Debe ingresar las observaciones técnicas que justifican la devolución.',
-            'observaciones.min' => 'El motivo de observación debe contener al menos 10 caracteres.',
+            'observaciones.min' => 'El motivo de observación debe contener al menos 5 caracteres.',
         ]);
 
         $motivo = trim((string) $request->input('observaciones'));

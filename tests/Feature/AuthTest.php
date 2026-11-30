@@ -195,4 +195,151 @@ class AuthTest extends TestCase
         $this->assertAuthenticated();
         $response->assertRedirect('/dashboard');
     }
+
+    /**
+     * QA-36 (QA-COO-01): Verifica que un Docente Tutor pueda iniciar sesión y acceder a su dashboard.
+     */
+    public function test_docente_tutor_can_authenticate_and_access_tutor_dashboard(): void
+    {
+        $this->get('/');
+
+        $response = $this->post('/login', [
+            'login' => 'tutor_lopez',
+            'password' => 'password123',
+            '_token' => session('_token'),
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect('/dashboard');
+
+        $tutor = Usuario::where('nombre_usuario', 'tutor_lopez')->first();
+        $this->assertNotNull($tutor);
+
+        $dashboardResponse = $this->actingAs($tutor)->get('/dashboard');
+        $dashboardResponse->assertStatus(200);
+        $dashboardResponse->assertSee('Dashboard del Docente Tutor');
+    }
+
+    /**
+     * QA-36 (QA-COO-01): Verifica que un Coordinador de Carrera pueda iniciar sesión y acceder a su dashboard.
+     */
+    public function test_coordinador_carrera_can_authenticate_and_access_coordinador_dashboard(): void
+    {
+        $this->get('/');
+
+        $response = $this->post('/login', [
+            'login' => 'coord_ing',
+            'password' => 'password123',
+            '_token' => session('_token'),
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect('/dashboard');
+
+        $coord = Usuario::where('nombre_usuario', 'coord_ing')->first();
+        $this->assertNotNull($coord);
+
+        $dashboardResponse = $this->actingAs($coord)->get('/dashboard');
+        $dashboardResponse->assertStatus(200);
+        $dashboardResponse->assertSee('Coordinación de Carrera');
+    }
+
+    /**
+     * QA-36 (QA-COO-01): Verifica que un Coordinador UPS pueda iniciar sesión y acceder a su dashboard.
+     */
+    public function test_coordinador_ups_can_authenticate_and_access_ups_dashboard(): void
+    {
+        $this->get('/');
+
+        $response = $this->post('/login', [
+            'login' => 'coord_ups',
+            'password' => 'password123',
+            '_token' => session('_token'),
+        ]);
+
+        $this->assertAuthenticated();
+        $response->assertRedirect('/dashboard');
+
+        $coord = Usuario::where('nombre_usuario', 'coord_ups')->first();
+        $this->assertNotNull($coord);
+
+        $dashboardResponse = $this->actingAs($coord)->get('/dashboard');
+        $dashboardResponse->assertStatus(200);
+        $dashboardResponse->assertSee('Dashboard Operativo UPS');
+    }
+
+    /**
+     * QA-36 (QA-COO-01): Verifica que tutor y coordinador no puedan autenticarse con contraseñas inválidas.
+     */
+    public function test_tutor_and_coordinador_authentication_fails_with_invalid_credentials(): void
+    {
+        $this->get('/');
+
+        // Intento con Docente Tutor y contraseña errónea
+        $responseTutor = $this->post('/login', [
+            'login' => 'tutor_lopez',
+            'password' => 'clave-erronea-123',
+            '_token' => session('_token'),
+        ]);
+        $this->assertGuest();
+        $responseTutor->assertSessionHasErrors('login');
+
+        // Intento con Coordinador y contraseña errónea
+        $responseCoord = $this->post('/login', [
+            'login' => 'coord_ing',
+            'password' => 'clave-erronea-456',
+            '_token' => session('_token'),
+        ]);
+        $this->assertGuest();
+        $responseCoord->assertSessionHasErrors('login');
+    }
+
+    /**
+     * QA-36 (QA-COO-01): Verifica que un tutor o coordinador desactivado no pueda autenticarse.
+     */
+    public function test_inactive_tutor_or_coordinador_cannot_authenticate(): void
+    {
+        $tutor = Usuario::where('nombre_usuario', 'tutor_garcia')->first();
+        $this->assertNotNull($tutor);
+        $tutor->update(['activo' => false]);
+
+        $this->get('/');
+
+        $response = $this->post('/login', [
+            'login' => 'tutor_garcia',
+            'password' => 'password123',
+            '_token' => session('_token'),
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('login');
+    }
+
+    /**
+     * QA-36 (QA-COO-01): Verifica el comportamiento de sesión caducada o no autenticada en rutas protegidas.
+     */
+    public function test_expired_session_or_guest_is_redirected_to_login_when_accessing_protected_routes(): void
+    {
+        // Acceso directo sin sesión activa a dashboard
+        $responseDashboard = $this->get('/dashboard');
+        $responseDashboard->assertRedirect('/');
+
+        // Acceso directo sin sesión activa a rutas de gestión
+        $responseTutores = $this->get('/tutores');
+        $responseTutores->assertRedirect('/');
+
+        $responseProyectos = $this->get('/proyectos');
+        $responseProyectos->assertRedirect('/');
+
+        // Iniciar sesión y cerrarla para verificar caducidad
+        $tutor = Usuario::where('nombre_usuario', 'tutor_lopez')->first();
+        $this->actingAs($tutor)->get('/dashboard')->assertOk();
+
+        $this->actingAs($tutor)->post('/logout', ['_token' => session('_token')]);
+        $this->assertGuest();
+
+        // Intento posterior tras cierre/caducidad de sesión
+        $responsePostLogout = $this->get('/dashboard');
+        $responsePostLogout->assertRedirect('/');
+    }
 }
